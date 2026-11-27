@@ -12,6 +12,19 @@ function findStartNode(nodes, edges) {
   return nodes.find((n) => !targets.has(n.id));
 }
 
+// normal nodes follow their first edge, condition nodes follow the edge
+// whose label matches the result ("true" or "false")
+function pickNextEdge(node, edges, output) {
+  const outgoing = edges.filter((e) => e.from === node.id);
+  if (outgoing.length === 0) return null;
+
+  if (node.type === "condition") {
+    const label = String(output.result);
+    return outgoing.find((e) => e.label === label) || null;
+  }
+  return outgoing[0];
+}
+
 async function runWorkflow(workflowId, triggerData = {}) {
   const workflow = await Workflow.findById(workflowId).lean();
   if (!workflow) throw new Error("Workflow not found");
@@ -22,6 +35,7 @@ async function runWorkflow(workflowId, triggerData = {}) {
     steps: [],
   });
 
+  const startedAt = Date.now();
   const nodeMap = new Map(workflow.nodes.map((n) => [n.id, n]));
   const context = { trigger: triggerData, nodes: {} };
   const visited = new Set();
@@ -38,35 +52,47 @@ async function runWorkflow(workflowId, triggerData = {}) {
       visited.add(current.id);
 
       const config = resolveTemplates(current.config || {}, context);
+      const stepStart = Date.now();
+      let output;
 
       try {
-        const output = await getExecutor(current.type)(config, context);
-        context.nodes[current.id] = { output };
-        execution.steps.push({
-          nodeId: current.id,
-          status: "success",
-          input: config,
-          output,
-        });
+        output = await getExecutor(current.type)(config, context);
       } catch (err) {
         execution.steps.push({
           nodeId: current.id,
+          type: current.type,
           status: "failed",
           input: config,
           error: err.message,
+          durationMs: Date.now() - stepStart,
         });
         throw err;
       }
 
-      const edge = workflow.edges.find((e) => e.from === current.id);
+      context.nodes[current.id] = { output };
+      execution.steps.push({
+        nodeId: current.id,
+        type: current.type,
+        status: "success",
+        input: config,
+        output,
+        durationMs: Date.now() - stepStart,
+      });
+
+      const edge = pickNextEdge(current, workflow.edges, output);
+      if (edge && !nodeMap.has(edge.to)) {
+        throw new Error(`Edge points to missing node ${edge.to}`);
+      }
       current = edge ? nodeMap.get(edge.to) : null;
     }
 
     execution.status = "success";
   } catch (err) {
     execution.status = "failed";
+    execution.error = err.message;
   }
 
+  execution.durationMs = Date.now() - startedAt;
   await execution.save();
   return execution;
 }
