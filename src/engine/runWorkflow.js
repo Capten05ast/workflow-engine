@@ -6,6 +6,22 @@ const Execution = require("../models/Execution");
 const { getExecutor } = require("../nodes");
 const { resolveTemplates } = require("./template");
 
+const MAX_STORED_CHARS = 100 * 1024;
+
+// big values are stored as a short preview, so one huge response
+// cannot break the save. Later nodes still use the full value from context.
+function forStorage(value) {
+  if (value === undefined) return value;
+  let text;
+  try {
+    text = JSON.stringify(value);
+  } catch {
+    return { truncated: true, reason: "value could not be serialized" };
+  }
+  if (text === undefined || text.length <= MAX_STORED_CHARS) return value;
+  return { truncated: true, size: text.length, preview: text.slice(0, 2000) };
+}
+
 // the start node is the one nobody points to
 function findStartNode(nodes, edges) {
   const targets = new Set(edges.map((e) => e.to));
@@ -62,7 +78,7 @@ async function runWorkflow(workflowId, triggerData = {}) {
           nodeId: current.id,
           type: current.type,
           status: "failed",
-          input: config,
+          input: forStorage(config),
           error: err.message,
           durationMs: Date.now() - stepStart,
         });
@@ -74,8 +90,8 @@ async function runWorkflow(workflowId, triggerData = {}) {
         nodeId: current.id,
         type: current.type,
         status: "success",
-        input: config,
-        output,
+        input: forStorage(config),
+        output: forStorage(output),
         durationMs: Date.now() - stepStart,
       });
 
@@ -98,5 +114,8 @@ async function runWorkflow(workflowId, triggerData = {}) {
 }
 
 module.exports = { runWorkflow };
+
+
+
 
 
