@@ -8,6 +8,7 @@ const stepSchema = new mongoose.Schema(
     nodeId: String,
     type: String,
     status: String,
+    attempts: Number,
     input: Object,
     output: Object,
     error: String,

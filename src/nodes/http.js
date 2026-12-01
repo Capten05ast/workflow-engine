@@ -1,8 +1,19 @@
 
 
 
+const { NodeError } = require("./errors");
+
+// besides 5xx, these 4xx codes are temporary by nature
+const RETRYABLE_STATUS = new Set([408, 429]);
+
 module.exports = async function httpNode(config, context) {
-  if (!config.url) throw new Error("HTTP node needs a url");
+  if (!config.url) throw new NodeError("HTTP node needs a url");
+
+  try {
+    new URL(config.url);
+  } catch {
+    throw new NodeError(`HTTP node url is not valid: ${config.url}`);
+  }
 
   const method = (config.method || "GET").toUpperCase();
   const timeoutMs = Number(config.timeoutMs) || 10000;
@@ -25,9 +36,14 @@ module.exports = async function httpNode(config, context) {
     text = await res.text();
   } catch (err) {
     if (err.name === "TimeoutError" || err.name === "AbortError") {
-      throw new Error(`HTTP request timed out after ${timeoutMs}ms`);
+      throw new NodeError(`HTTP request timed out after ${timeoutMs}ms`, {
+        retryable: true,
+      });
     }
-    throw new Error(`HTTP request failed: ${err.cause?.code || err.message}`);
+    throw new NodeError(
+      `HTTP request failed: ${err.cause?.code || err.message}`,
+      { retryable: true }
+    );
   }
 
   let body;
@@ -37,10 +53,12 @@ module.exports = async function httpNode(config, context) {
     body = text;
   }
 
-  if (!res.ok) throw new Error(`HTTP ${res.status} from ${config.url}`);
+  if (!res.ok) {
+    const retryable = res.status >= 500 || RETRYABLE_STATUS.has(res.status);
+    throw new NodeError(`HTTP ${res.status} from ${config.url}`, { retryable });
+  }
 
   return { status: res.status, body };
 };
-
 
 

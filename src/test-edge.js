@@ -137,7 +137,7 @@ async function main() {
 
     wf = await make(
       "timeout",
-      [{ id: "n1", type: "http", config: { url: `${base}/hang`, timeoutMs: 500 } }],
+      [{ id: "n1", type: "http", config: { url: `${base}/hang`, timeoutMs: 500, maxAttempts: 1 } }],
       []
     );
     const t0 = Date.now();

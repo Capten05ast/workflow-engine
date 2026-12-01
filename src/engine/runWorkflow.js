@@ -1,12 +1,52 @@
 
 
 
+
 const Workflow = require("../models/Workflow");
 const Execution = require("../models/Execution");
 const { getExecutor } = require("../nodes");
 const { resolveTemplates } = require("./template");
 
 const MAX_STORED_CHARS = 100 * 1024;
+
+const DEFAULT_MAX_ATTEMPTS = 3;
+const MAX_ATTEMPTS_LIMIT = 5;
+const BASE_DELAY_MS = 1000;
+const MAX_DELAY_MS = 30000;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// runs one node. If it fails with a retryable error, waits (exponential
+// backoff + jitter) and tries again, up to maxAttempts.
+// Per node settings (in the node's config): maxAttempts, retryDelayMs.
+async function runWithRetry(executor, config, context) {
+  const maxAttempts = Math.min(
+    Math.max(Math.floor(Number(config.maxAttempts)) || DEFAULT_MAX_ATTEMPTS, 1),
+    MAX_ATTEMPTS_LIMIT
+  );
+  const baseDelay = Number(config.retryDelayMs) || BASE_DELAY_MS;
+
+  let attempt = 0;
+  while (true) {
+    attempt++;
+    try {
+      const output = await executor(config, context);
+      return { output, attempts: attempt };
+    } catch (err) {
+      const canRetry = err.retryable === true && attempt < maxAttempts;
+      if (!canRetry) {
+        err.attempts = attempt;
+        throw err;
+      }
+      const delay = Math.min(baseDelay * 2 ** (attempt - 1), MAX_DELAY_MS);
+      const wait = delay + Math.floor(Math.random() * delay * 0.2);
+      console.log(
+        `Retry: attempt ${attempt}/${maxAttempts} failed (${err.message}), waiting ${wait}ms`
+      );
+      await sleep(wait);
+    }
+  }
+}
 
 // big values are stored as a short preview, so one huge response
 // cannot break the save. Later nodes still use the full value from context.
@@ -92,14 +132,20 @@ async function runWorkflow(workflowId, triggerData = {}, executionId = null) {
       const config = resolveTemplates(current.config || {}, context);
       const stepStart = Date.now();
       let output;
+      let attempts;
 
       try {
-        output = await getExecutor(current.type)(config, context);
+        ({ output, attempts } = await runWithRetry(
+          getExecutor(current.type),
+          config,
+          context
+        ));
       } catch (err) {
         execution.steps.push({
           nodeId: current.id,
           type: current.type,
           status: "failed",
+          attempts: err.attempts || 1,
           input: forStorage(config),
           error: err.message,
           durationMs: Date.now() - stepStart,
@@ -112,6 +158,7 @@ async function runWorkflow(workflowId, triggerData = {}, executionId = null) {
         nodeId: current.id,
         type: current.type,
         status: "success",
+        attempts,
         input: forStorage(config),
         output: forStorage(output),
         durationMs: Date.now() - stepStart,
@@ -136,4 +183,7 @@ async function runWorkflow(workflowId, triggerData = {}, executionId = null) {
 }
 
 module.exports = { runWorkflow };
+
+
+
 
