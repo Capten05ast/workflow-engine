@@ -54,7 +54,11 @@ function validateWorkflow(body) {
   const edges = Array.isArray(body.edges) ? body.edges : [];
 
   if (!body.name || !String(body.name).trim()) errors.push("name is required");
-  if (nodes.length === 0) errors.push("at least one node is required");
+  
+  const triggerType = body.trigger && body.trigger.type;
+  if (triggerType && !["manual", "webhook"].includes(triggerType)) {
+    errors.push(`unknown trigger type "${triggerType}"`);
+  }
 
   const ids = new Set();
   for (const n of nodes) {

@@ -1,14 +1,13 @@
 
 
 
+const crypto = require("crypto");
 const express = require("express");
 const mongoose = require("mongoose");
 const Workflow = require("../models/Workflow");
 const Execution = require("../models/Execution");
-const { runWorkflow } = require("../engine/runWorkflow");
-const { validateWorkflow } = require("../engine/validate");
-
 const { enqueueRun } = require("../queue/queue");
+const { validateWorkflow } = require("../engine/validate");
 
 const router = express.Router();
 
@@ -27,6 +26,17 @@ const pick = (b) =>
     }).filter(([, v]) => v !== undefined)
   );
 
+const newToken = () => crypto.randomBytes(24).toString("hex");
+
+// adds a ready to use webhookUrl to the response when the workflow has one
+function present(wf, req) {
+  const obj = wf.toObject();
+  if (obj.webhookToken) {
+    obj.webhookUrl = `${req.protocol}://${req.get("host")}/api/webhooks/${obj.webhookToken}`;
+  }
+  return obj;
+}
+
 router.param("id", (req, res, next, id) => {
   if (!mongoose.isValidObjectId(id)) {
     return res.status(400).json({ error: "invalid id" });
@@ -39,8 +49,14 @@ router.post(
   wrap(async (req, res) => {
     const errors = validateWorkflow(req.body);
     if (errors.length) return res.status(400).json({ errors });
-    const wf = await Workflow.create(pick(req.body));
-    res.status(201).json(wf);
+
+    const data = pick(req.body);
+    if (data.trigger && data.trigger.type === "webhook") {
+      data.webhookToken = newToken();
+    }
+
+    const wf = await Workflow.create(data);
+    res.status(201).json(present(wf, req));
   })
 );
 
@@ -48,7 +64,7 @@ router.get(
   "/",
   wrap(async (req, res) => {
     const list = await Workflow.find().sort({ createdAt: -1 });
-    res.json(list);
+    res.json(list.map((wf) => present(wf, req)));
   })
 );
 
@@ -57,7 +73,7 @@ router.get(
   wrap(async (req, res) => {
     const wf = await Workflow.findById(req.params.id);
     if (!wf) return res.status(404).json({ error: "workflow not found" });
-    res.json(wf);
+    res.json(present(wf, req));
   })
 );
 
@@ -66,12 +82,24 @@ router.put(
   wrap(async (req, res) => {
     const errors = validateWorkflow(req.body);
     if (errors.length) return res.status(400).json({ errors });
-    const wf = await Workflow.findByIdAndUpdate(req.params.id, pick(req.body), {
-      new: true,
-      runValidators: true,
-    });
+
+    const wf = await Workflow.findById(req.params.id);
     if (!wf) return res.status(404).json({ error: "workflow not found" });
-    res.json(wf);
+
+    const data = pick(req.body);
+    Object.assign(wf, data);
+
+    // keep the same webhook URL while the trigger stays "webhook",
+    // remove it when the trigger changes to something else
+    const nextType = wf.trigger && wf.trigger.type;
+    if (nextType === "webhook") {
+      wf.webhookToken = wf.webhookToken || newToken();
+    } else {
+      wf.webhookToken = undefined;
+    }
+
+    await wf.save();
+    res.json(present(wf, req));
   })
 );
 
@@ -84,7 +112,6 @@ router.delete(
     res.json({ deleted: true });
   })
 );
-
 
 // manual run: the request body becomes the trigger data.
 // The run does not execute here, it is queued for the worker.
@@ -109,3 +136,5 @@ router.get(
 );
 
 module.exports = router;
+
+

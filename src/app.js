@@ -11,12 +11,15 @@ app.use(express.json());
 app.get("/health", (req, res) => res.json({ ok: true }));
 app.use("/api/workflows", require("./routes/workflows"));
 app.use("/api/executions", require("./routes/executions"));
+app.use("/api/webhooks", require("./routes/webhooks"));
 
 app.use((req, res) => res.status(404).json({ error: "route not found" }));
 
+// client mistakes (like broken JSON) keep their 4xx code, the rest is a 500
 app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(500).json({ error: err.message });
+  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+  if (status === 500) console.error(err);
+  res.status(status).json({ error: err.message });
 });
 
 mongoose
@@ -28,6 +31,5 @@ mongoose
     );
   })
   .catch((err) => console.error("Mongo error:", err.message));
-
 
   

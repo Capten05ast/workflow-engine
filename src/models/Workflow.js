@@ -21,6 +21,8 @@ const workflowSchema = new mongoose.Schema(
       type: { type: String, default: "manual" },
       config: Object,
     },
+    // secret part of the webhook URL (only set when trigger type is "webhook")
+    webhookToken: { type: String, unique: true, sparse: true },
     nodes: [nodeSchema],
     edges: [edgeSchema],
     active: { type: Boolean, default: true },
@@ -29,5 +31,4 @@ const workflowSchema = new mongoose.Schema(
 );
 
 module.exports = mongoose.model("Workflow", workflowSchema);
-
 
