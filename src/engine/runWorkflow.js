@@ -41,15 +41,37 @@ function pickNextEdge(node, edges, output) {
   return outgoing[0];
 }
 
-async function runWorkflow(workflowId, triggerData = {}) {
-  const workflow = await Workflow.findById(workflowId).lean();
-  if (!workflow) throw new Error("Workflow not found");
+// executionId is optional: the queue passes the id of an Execution that the
+// API already created (status "queued"). Without it, a new one is created.
+async function runWorkflow(workflowId, triggerData = {}, executionId = null) {
+  let execution = null;
 
-  const execution = await Execution.create({
-    workflowId,
-    status: "running",
-    steps: [],
-  });
+  if (executionId) {
+    execution = await Execution.findById(executionId);
+    if (!execution) throw new Error("Execution not found");
+    execution.status = "running";
+    execution.error = undefined;
+    execution.steps = [];
+    await execution.save();
+  }
+
+  const workflow = await Workflow.findById(workflowId).lean();
+  if (!workflow) {
+    if (execution) {
+      execution.status = "failed";
+      execution.error = "Workflow not found";
+      await execution.save();
+    }
+    throw new Error("Workflow not found");
+  }
+
+  if (!execution) {
+    execution = await Execution.create({
+      workflowId,
+      status: "running",
+      steps: [],
+    });
+  }
 
   const startedAt = Date.now();
   const nodeMap = new Map(workflow.nodes.map((n) => [n.id, n]));
@@ -114,8 +136,4 @@ async function runWorkflow(workflowId, triggerData = {}) {
 }
 
 module.exports = { runWorkflow };
-
-
-
-
 

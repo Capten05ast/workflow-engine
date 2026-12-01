@@ -1,0 +1,41 @@
+
+
+
+const { Queue } = require("bullmq");
+const { createConnection, QUEUE_NAME } = require("./redis");
+const Execution = require("../models/Execution");
+
+const workflowQueue = new Queue(QUEUE_NAME, {
+  connection: createConnection(),
+  defaultJobOptions: {
+    removeOnComplete: { count: 100 },
+    removeOnFail: { count: 500 },
+  },
+});
+
+// creates the Execution record first (status "queued"), then adds the job,
+// so the client gets an execution id to track right away
+async function enqueueRun(workflowId, triggerData = {}) {
+  const execution = await Execution.create({
+    workflowId,
+    status: "queued",
+    steps: [],
+  });
+
+  try {
+    await workflowQueue.add("run", {
+      workflowId: String(workflowId),
+      triggerData,
+      executionId: String(execution._id),
+    });
+  } catch (err) {
+    execution.status = "failed";
+    execution.error = `could not enqueue: ${err.message}`;
+    await execution.save();
+    throw err;
+  }
+
+  return execution;
+}
+
+module.exports = { workflowQueue, enqueueRun };

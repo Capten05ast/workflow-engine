@@ -8,6 +8,8 @@ const Execution = require("../models/Execution");
 const { runWorkflow } = require("../engine/runWorkflow");
 const { validateWorkflow } = require("../engine/validate");
 
+const { enqueueRun } = require("../queue/queue");
+
 const router = express.Router();
 
 const wrap = (fn) => (req, res, next) =>
@@ -83,14 +85,16 @@ router.delete(
   })
 );
 
-// manual run: request body becomes the trigger data
+
+// manual run: the request body becomes the trigger data.
+// The run does not execute here, it is queued for the worker.
 router.post(
   "/:id/run",
   wrap(async (req, res) => {
     const wf = await Workflow.findById(req.params.id);
     if (!wf) return res.status(404).json({ error: "workflow not found" });
-    const execution = await runWorkflow(wf._id, req.body || {});
-    res.json(execution);
+    const execution = await enqueueRun(wf._id, req.body || {});
+    res.status(202).json({ executionId: execution._id, status: execution.status });
   })
 );
 

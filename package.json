@@ -4,15 +4,18 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "nodemon src/app.js"
+    "dev": "nodemon src/app.js",
+    "worker": "nodemon src/queue/worker.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "bullmq": "^6.7.10",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "ioredis": "^6.1.0",
     "mongoose": "^9.13.1"
   },
   "devDependencies": {
