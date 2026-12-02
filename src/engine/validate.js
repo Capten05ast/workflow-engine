@@ -1,6 +1,7 @@
 
 
 
+const { checkCronConfig } = require("../triggers/cronCheck");
 const { getExecutor } = require("../nodes");
 
 function checkStructure(nodes, edges) {

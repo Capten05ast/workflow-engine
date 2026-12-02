@@ -4,6 +4,7 @@
 require("dotenv").config();
 const express = require("express");
 const mongoose = require("mongoose");
+const { resyncSchedules } = require("./triggers/cron");
 
 const app = express();
 app.use(express.json());
@@ -29,7 +30,12 @@ mongoose
     app.listen(process.env.PORT, () =>
       console.log(`Server on ${process.env.PORT}`)
     );
+    // re-create cron schedules in Redis (safe to repeat), without blocking startup
+    resyncSchedules().catch((err) =>
+      console.error("Cron sync failed:", err.message)
+    );
   })
   .catch((err) => console.error("Mongo error:", err.message));
+
 
   

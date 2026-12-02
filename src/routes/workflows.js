@@ -8,6 +8,7 @@ const Workflow = require("../models/Workflow");
 const Execution = require("../models/Execution");
 const { enqueueRun } = require("../queue/queue");
 const { validateWorkflow } = require("../engine/validate");
+const { syncSchedule, removeSchedule } = require("../triggers/cron");
 
 const router = express.Router();
 
@@ -56,6 +57,15 @@ router.post(
     }
 
     const wf = await Workflow.create(data);
+
+    // if the schedule cannot be created, do not keep a half made workflow
+    try {
+      await syncSchedule(wf);
+    } catch (err) {
+      await Workflow.findByIdAndDelete(wf._id);
+      throw err;
+    }
+
     res.status(201).json(present(wf, req));
   })
 );
@@ -99,6 +109,7 @@ router.put(
     }
 
     await wf.save();
+    await syncSchedule(wf);
     res.json(present(wf, req));
   })
 );
@@ -108,6 +119,7 @@ router.delete(
   wrap(async (req, res) => {
     const wf = await Workflow.findByIdAndDelete(req.params.id);
     if (!wf) return res.status(404).json({ error: "workflow not found" });
+    await removeSchedule(wf._id);
     await Execution.deleteMany({ workflowId: wf._id });
     res.json({ deleted: true });
   })
@@ -136,5 +148,4 @@ router.get(
 );
 
 module.exports = router;
-
 
