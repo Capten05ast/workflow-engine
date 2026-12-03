@@ -10,6 +10,7 @@ const app = express();
 app.use(express.json());
 
 app.get("/health", (req, res) => res.json({ ok: true }));
+app.use("/api/auth", require("./routes/auth"));
 app.use("/api/workflows", require("./routes/workflows"));
 app.use("/api/executions", require("./routes/executions"));
 app.use("/api/webhooks", require("./routes/webhooks"));
@@ -37,4 +38,3 @@ mongoose
   })
   .catch((err) => console.error("Mongo error:", err.message));
 
-  

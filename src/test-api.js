@@ -1,6 +1,6 @@
 
 
-
+require("./test-auth-setup");
 const BASE = "http://localhost:5000/api";
 
 async function call(method, path, body) {

@@ -1,6 +1,6 @@
 
 
-
+require("./test-auth-setup");
 const http = require("http");
 
 const BASE = "http://localhost:5000/api";

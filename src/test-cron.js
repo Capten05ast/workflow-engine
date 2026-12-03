@@ -1,6 +1,6 @@
 
 
-
+require("./test-auth-setup");
 require("dotenv").config();
 const { workflowQueue } = require("./queue/queue");
 const { schedulerId } = require("./triggers/cron");

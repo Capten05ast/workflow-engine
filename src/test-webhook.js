@@ -1,6 +1,6 @@
 
 
-
+require("./test-auth-setup");
 const BASE = "http://localhost:5000/api";
 
 let passed = 0;
