@@ -57,8 +57,12 @@ function validateWorkflow(body) {
   if (!body.name || !String(body.name).trim()) errors.push("name is required");
   
   const triggerType = body.trigger && body.trigger.type;
-  if (triggerType && !["manual", "webhook"].includes(triggerType)) {
+  if (triggerType && !["manual", "webhook", "cron"].includes(triggerType)) {
     errors.push(`unknown trigger type "${triggerType}"`);
+  }
+  if (triggerType === "cron") {
+    const cronError = checkCronConfig(body.trigger.config);
+    if (cronError) errors.push(cronError);
   }
 
   const ids = new Set();

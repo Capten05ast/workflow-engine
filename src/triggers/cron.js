@@ -39,6 +39,3 @@ async function resyncSchedules() {
 }
 
 module.exports = { schedulerId, syncSchedule, removeSchedule, resyncSchedules };
-
-
-

@@ -2,40 +2,61 @@
 
 
 require("dotenv").config();
-const express = require("express");
 const mongoose = require("mongoose");
-const { resyncSchedules } = require("./triggers/cron");
+const { Worker } = require("bullmq");
+const { createConnection, QUEUE_NAME } = require("./redis");
+const { runWorkflow } = require("../engine/runWorkflow");
 
-const app = express();
-app.use(express.json());
+async function start() {
+  await mongoose.connect(process.env.MONGO_URI);
+  console.log("Worker: Mongo connected");
 
-app.get("/health", (req, res) => res.json({ ok: true }));
-app.use("/api/workflows", require("./routes/workflows"));
-app.use("/api/executions", require("./routes/executions"));
-app.use("/api/webhooks", require("./routes/webhooks"));
+  const worker = new Worker(
+    QUEUE_NAME,
+    async (job) => {
+      const { workflowId, executionId } = job.data;
+      let triggerData = job.data.triggerData || {};
 
-app.use((req, res) => res.status(404).json({ error: "route not found" }));
+      // jobs made by a cron schedule have no execution yet (the engine
+      // creates it), so we also tell the workflow when it was fired
+      if (!executionId) {
+        triggerData = {
+          ...triggerData,
+          firedAt: new Date(job.processedOn || Date.now()).toISOString(),
+        };
+      }
 
-// client mistakes (like broken JSON) keep their 4xx code, the rest is a 500
-app.use((err, req, res, next) => {
-  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
-  if (status === 500) console.error(err);
-  res.status(status).json({ error: err.message });
+      console.log(
+        `Worker: job ${job.id} started (${executionId ? "execution " + executionId : "scheduled run"})`
+      );
+      const execution = await runWorkflow(workflowId, triggerData, executionId || null);
+      return { status: execution.status };
+    },
+    { connection: createConnection(), concurrency: 5 }
+  );
+
+  worker.on("completed", (job, result) =>
+    console.log(`Worker: job ${job.id} done, run ${result.status}`)
+  );
+  worker.on("failed", (job, err) =>
+    console.error(`Worker: job ${job && job.id} failed: ${err.message}`)
+  );
+  worker.on("error", (err) => console.error("Worker error:", err.message));
+
+  console.log("Worker: waiting for jobs");
+
+  const shutdown = async () => {
+    console.log("Worker: shutting down");
+    await worker.close();
+    await mongoose.disconnect();
+    process.exit(0);
+  };
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
+}
+
+start().catch((err) => {
+  console.error("Worker failed to start:", err.message);
+  process.exit(1);
 });
 
-mongoose
-  .connect(process.env.MONGO_URI)
-  .then(() => {
-    console.log("Mongo connected");
-    app.listen(process.env.PORT, () =>
-      console.log(`Server on ${process.env.PORT}`)
-    );
-    // re-create cron schedules in Redis (safe to repeat), without blocking startup
-    resyncSchedules().catch((err) =>
-      console.error("Cron sync failed:", err.message)
-    );
-  })
-  .catch((err) => console.error("Mongo error:", err.message));
-
-
-  
