@@ -5,6 +5,8 @@ const executors = {
   http: require("./http"),
   log: require("./log"),
   condition: require("./condition"),
+  email: require("./email"),
+  ai: require("./ai"),
 };
 
 function getExecutor(type) {
@@ -14,9 +16,5 @@ function getExecutor(type) {
 }
 
 module.exports = { getExecutor };
-
-
-
-
 
 

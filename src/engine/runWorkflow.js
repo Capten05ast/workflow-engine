@@ -1,7 +1,6 @@
 
 
 
-
 const Workflow = require("../models/Workflow");
 const Execution = require("../models/Execution");
 const { getExecutor } = require("../nodes");
@@ -115,7 +114,8 @@ async function runWorkflow(workflowId, triggerData = {}, executionId = null) {
 
   const startedAt = Date.now();
   const nodeMap = new Map(workflow.nodes.map((n) => [n.id, n]));
-  const context = { trigger: triggerData, nodes: {} };
+  // userId tells the email and AI nodes whose daily limits and rules apply
+  const context = { trigger: triggerData, nodes: {}, userId: workflow.userId };
   const visited = new Set();
 
   let current = findStartNode(workflow.nodes, workflow.edges);
@@ -183,7 +183,6 @@ async function runWorkflow(workflowId, triggerData = {}, executionId = null) {
 }
 
 module.exports = { runWorkflow };
-
 
 
 
