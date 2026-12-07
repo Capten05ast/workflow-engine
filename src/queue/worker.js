@@ -4,7 +4,7 @@
 require("dotenv").config();
 const mongoose = require("mongoose");
 const { Worker } = require("bullmq");
-const { createConnection, QUEUE_NAME } = require("./redis");
+const { createConnection, QUEUE_NAME, logRedisError } = require("./redis");
 const { runWorkflow } = require("../engine/runWorkflow");
 
 async function start() {
@@ -29,8 +29,21 @@ async function start() {
       console.log(
         `Worker: job ${job.id} started (${executionId ? "execution " + executionId : "scheduled run"})`
       );
-      const execution = await runWorkflow(workflowId, triggerData, executionId || null);
-      return { status: execution.status };
+      try {
+        const execution = await runWorkflow(workflowId, triggerData, executionId || null);
+        return { status: execution.status };
+      } catch (err) {
+        // the workflow or its run was deleted while the job was waiting or running
+        const deleted =
+          err.name === "DocumentNotFoundError" ||
+          err.message === "Execution not found" ||
+          (executionId && err.message === "Workflow not found");
+        if (deleted) {
+          console.log(`Worker: job ${job.id} skipped (${err.message})`);
+          return { status: "skipped" };
+        }
+        throw err;
+      }
     },
     { connection: createConnection(), concurrency: 5 }
   );
@@ -41,7 +54,8 @@ async function start() {
   worker.on("failed", (job, err) =>
     console.error(`Worker: job ${job && job.id} failed: ${err.message}`)
   );
-  worker.on("error", (err) => console.error("Worker error:", err.message));
+  // at most one line every 10 seconds, even while Redis is down
+  worker.on("error", logRedisError);
 
   console.log("Worker: waiting for jobs");
 
@@ -59,4 +73,5 @@ start().catch((err) => {
   console.error("Worker failed to start:", err.message);
   process.exit(1);
 });
+
 

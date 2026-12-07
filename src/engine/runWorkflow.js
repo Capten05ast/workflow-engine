@@ -87,7 +87,14 @@ async function runWorkflow(workflowId, triggerData = {}, executionId = null) {
 
   if (executionId) {
     execution = await Execution.findById(executionId);
+    
     if (!execution) throw new Error("Execution not found");
+    // a run that already finished (or was marked failed because the queue was
+    // unavailable) must never start again from a late or duplicate job
+    if (execution.status === "success" || execution.status === "failed") {
+      console.log(`Skipping execution ${executionId}: already ${execution.status}`);
+      return execution;
+    }
     execution.status = "running";
     execution.error = undefined;
     execution.steps = [];

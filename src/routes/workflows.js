@@ -106,6 +106,7 @@ router.put(
     const wf = await findOwned(req);
     if (!wf) return res.status(404).json({ error: "workflow not found" });
 
+    const wasCron = wf.trigger && wf.trigger.type === "cron";
     Object.assign(wf, pick(req.body));
 
     // keep the same webhook URL while the trigger stays "webhook",
@@ -118,7 +119,8 @@ router.put(
     }
 
     await wf.save();
-    await syncSchedule(wf);
+    await syncSchedule(wf, wasCron);
+
     res.json(present(wf, req));
   })
 );
@@ -131,7 +133,7 @@ router.delete(
       userId: req.userId,
     });
     if (!wf) return res.status(404).json({ error: "workflow not found" });
-    await removeSchedule(wf._id);
+    if (wf.trigger && wf.trigger.type === "cron") await removeSchedule(wf._id);
     await Execution.deleteMany({ workflowId: wf._id });
     res.json({ deleted: true });
   })

@@ -4,11 +4,13 @@
 const express = require("express");
 const Workflow = require("../models/Workflow");
 const { enqueueRun } = require("../queue/queue");
+const { webhookIpLimiter, webhookLimiter } = require("../middleware/rateLimits");
 
 const router = express.Router();
 
-// public endpoint: the secret token in the URL is the only protection
-router.post("/:token", async (req, res, next) => {
+// public endpoint: the secret token in the URL is the only protection.
+// Both limiters run before any database work.
+router.post("/:token", webhookIpLimiter, webhookLimiter, async (req, res, next) => {
   try {
     const wf = await Workflow.findOne({ webhookToken: req.params.token });
 
@@ -36,5 +38,3 @@ router.post("/:token", async (req, res, next) => {
 });
 
 module.exports = router;
-
-

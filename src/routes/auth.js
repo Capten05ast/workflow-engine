@@ -6,6 +6,8 @@ const bcrypt = require("bcryptjs");
 const User = require("../models/User");
 const { signToken } = require("../auth/jwt");
 const { requireAuth } = require("../auth/middleware");
+const { loginLimiter, registerLimiter } = require("../middleware/rateLimits");
+
 
 const router = express.Router();
 
@@ -16,7 +18,7 @@ const publicUser = (u) => ({ id: u._id, email: u.email, name: u.name });
 // "wrong password" take about the same time
 const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 10);
 
-router.post("/register", async (req, res, next) => {
+router.post("/register", registerLimiter, async (req, res, next) => {
   try {
     const { email, password, name } = req.body || {};
     const cleanEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
@@ -55,7 +57,7 @@ router.post("/register", async (req, res, next) => {
   }
 });
 
-router.post("/login", async (req, res, next) => {
+router.post("/login", loginLimiter, async (req, res, next) => {
   try {
     const { email, password } = req.body || {};
     const cleanEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
