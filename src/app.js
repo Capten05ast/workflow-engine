@@ -4,12 +4,24 @@
 require("dotenv").config();
 const express = require("express");
 const helmet = require("helmet");
+const cors = require("cors");
 const mongoose = require("mongoose");
 const { resyncSchedulesWithRetry } = require("./triggers/cron");
 const { pingRedis } = require("./queue/queue");
 
 const app = express();
+// app.use(helmet());
 app.use(helmet());
+app.use(
+  cors({
+    origin: (process.env.CLIENT_ORIGIN || "http://localhost:5173")
+      .split(",")
+      .map((o) => o.trim()),
+    methods: ["GET", "POST", "PUT", "DELETE"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    maxAge: 600,
+  })
+);
 app.use(express.json());
 
 // alive: the process is running

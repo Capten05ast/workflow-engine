@@ -8,6 +8,7 @@ const tests = [
   { name: "test-edge" },
   { name: "test-retry" },
   { name: "test-ratelimit" },
+  { name: "test-cors" },
   { name: "test-limits" },
   { name: "test-auth" },
   {
