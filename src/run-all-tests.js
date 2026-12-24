@@ -9,6 +9,7 @@ const tests = [
   { name: "test-retry" },
   { name: "test-ratelimit" },
   { name: "test-cors" },
+  { name: "test-positions" },
   { name: "test-limits" },
   { name: "test-auth" },
   {

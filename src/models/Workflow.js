@@ -4,7 +4,7 @@
 const mongoose = require("mongoose");
 
 const nodeSchema = new mongoose.Schema(
-  { id: String, type: String, config: Object },
+  { id: String, type: String, config: Object, position: { x: Number, y: Number } },
   { _id: false }
 );
 

@@ -72,7 +72,16 @@ function validateWorkflow(body) {
       continue;
     }
     if (ids.has(n.id)) errors.push(`duplicate node id ${n.id}`);
+    
+
     ids.add(n.id);
+    if (n.position !== undefined) {
+      const p = n.position;
+      if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) {
+        errors.push(`node ${n.id} has an invalid position`);
+      }
+    }
+
     try {
       getExecutor(n.type);
     } catch {
