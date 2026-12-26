@@ -10,6 +10,7 @@ const tests = [
   { name: "test-ratelimit" },
   { name: "test-cors" },
   { name: "test-positions" },
+  { name: "test-executions" },
   { name: "test-limits" },
   { name: "test-auth" },
   {

@@ -21,6 +21,7 @@ const executionSchema = new mongoose.Schema(
   {
     workflowId: { type: mongoose.Schema.Types.ObjectId, ref: "Workflow" },
     status: { type: String, default: "running" },
+    source: String, // "manual", "webhook" or "cron"
     error: String,
     durationMs: Number,
     steps: [stepSchema],
@@ -29,5 +30,3 @@ const executionSchema = new mongoose.Schema(
 );
 
 module.exports = mongoose.model("Execution", executionSchema);
-
-

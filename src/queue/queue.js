@@ -22,10 +22,11 @@ const healthConnection = createConnection("producer");
 
 // creates the Execution record first (status "queued"), then adds the job,
 // so the client gets an execution id to track right away
-async function enqueueRun(workflowId, triggerData = {}) {
+async function enqueueRun(workflowId, triggerData = {}, source = "manual") {
   const execution = await Execution.create({
     workflowId,
     status: "queued",
+    source,
     steps: [],
   });
 

@@ -146,7 +146,9 @@ router.post(
   wrap(async (req, res) => {
     const wf = await findOwned(req);
     if (!wf) return res.status(404).json({ error: "workflow not found" });
-    const execution = await enqueueRun(wf._id, req.body || {});
+    // same shape as a webhook call, so {{trigger.body.name}} works in test runs too
+    const triggerData = { body: req.body || {}, query: {}, method: "MANUAL" };
+    const execution = await enqueueRun(wf._id, triggerData, "manual");
     res.status(202).json({ executionId: execution._id, status: execution.status });
   })
 );
@@ -156,9 +158,11 @@ router.get(
   wrap(async (req, res) => {
     const wf = await findOwned(req);
     if (!wf) return res.status(404).json({ error: "workflow not found" });
+    const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
     const list = await Execution.find({ workflowId: wf._id })
       .sort({ createdAt: -1 })
-      .limit(50);
+      .select("-steps.input -steps.output")
+      .limit(limit);
     res.json(list);
   })
 );

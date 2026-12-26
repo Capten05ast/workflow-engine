@@ -82,7 +82,7 @@ function pickNextEdge(node, edges, output) {
 
 // executionId is optional: the queue passes the id of an Execution that the
 // API already created (status "queued"). Without it, a new one is created.
-async function runWorkflow(workflowId, triggerData = {}, executionId = null) {
+async function runWorkflow(workflowId, triggerData = {}, executionId = null, source = null) {
   let execution = null;
 
   if (executionId) {
@@ -115,6 +115,7 @@ async function runWorkflow(workflowId, triggerData = {}, executionId = null) {
     execution = await Execution.create({
       workflowId,
       status: "running",
+      source,
       steps: [],
     });
   }
@@ -170,6 +171,9 @@ async function runWorkflow(workflowId, triggerData = {}, executionId = null) {
         output: forStorage(output),
         durationMs: Date.now() - stepStart,
       });
+
+            // save after every step, so the run page can show progress while it runs
+      await execution.save();
 
       const edge = pickNextEdge(current, workflow.edges, output);
       if (edge && !nodeMap.has(edge.to)) {

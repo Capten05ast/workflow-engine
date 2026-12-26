@@ -30,7 +30,7 @@ router.post("/:token", webhookIpLimiter, webhookLimiter, async (req, res, next) 
       method: req.method,
     };
 
-    const execution = await enqueueRun(wf._id, triggerData);
+    const execution = await enqueueRun(wf._id, triggerData, "webhook");
     res.status(202).json({ executionId: execution._id, status: execution.status });
   } catch (err) {
     next(err);

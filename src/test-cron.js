@@ -90,7 +90,7 @@ async function main() {
   while (Date.now() - start < 80000) {
     const list = await call("GET", `/workflows/${id}/executions`);
     if (list.data.length > 0 && list.data[0].status !== "running") {
-      execution = list.data[0];
+      execution = (await call("GET", `/executions/${list.data[0]._id}`)).data;
       break;
     }
     await sleep(2000);

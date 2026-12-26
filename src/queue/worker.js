@@ -30,7 +30,7 @@ async function start() {
         `Worker: job ${job.id} started (${executionId ? "execution " + executionId : "scheduled run"})`
       );
       try {
-        const execution = await runWorkflow(workflowId, triggerData, executionId || null);
+        const execution = await runWorkflow(workflowId, triggerData, executionId || null, "cron")
         return { status: execution.status };
       } catch (err) {
         // the workflow or its run was deleted while the job was waiting or running
