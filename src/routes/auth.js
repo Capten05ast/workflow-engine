@@ -7,7 +7,10 @@ const User = require("../models/User");
 const { signToken } = require("../auth/jwt");
 const { requireAuth } = require("../auth/middleware");
 const { loginLimiter, registerLimiter } = require("../middleware/rateLimits");
+const { OAuth2Client } = require("google-auth-library");
+const { findOrCreateGoogleUser } = require("../auth/googleAccount");
 
+const googleClient = new OAuth2Client();
 
 const router = express.Router();
 
@@ -69,6 +72,68 @@ router.post("/login", loginLimiter, async (req, res, next) => {
     if (!user || !user.passwordHash || !ok) {
       return res.status(401).json({ error: "invalid email or password" });
     }
+    res.json({ token: signToken(user._id), user: publicUser(user) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// the browser sends the signed proof Google gave it ("credential")
+router.post("/google", loginLimiter, async (req, res, next) => {
+  try {
+    const { credential } = req.body || {};
+    if (typeof credential !== "string" || credential.length < 20 || credential.length > 5000) {
+      return res.status(400).json({ error: "a Google credential is required" });
+    }
+    if (!process.env.GOOGLE_CLIENT_ID) {
+      return res.status(503).json({ error: "Google sign in is not set up on the server" });
+    }
+
+    // checks the signature with Google's keys, that the token was made for OUR
+    // app (audience), who issued it, and that it has not expired
+    let payload;
+    try {
+      const ticket = await googleClient.verifyIdToken({
+        idToken: credential,
+        audience: process.env.GOOGLE_CLIENT_ID,
+      });
+      payload = ticket.getPayload();
+    } catch {
+      return res.status(401).json({ error: "Google sign in failed. Please try again." });
+    }
+
+    const user = await findOrCreateGoogleUser(payload);
+    res.json({ token: signToken(user._id), user: publicUser(user) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// the browser sends the signed proof Google gave it ("credential")
+router.post("/google", loginLimiter, async (req, res, next) => {
+  try {
+    const { credential } = req.body || {};
+    if (typeof credential !== "string" || credential.length < 20 || credential.length > 5000) {
+      return res.status(400).json({ error: "a Google credential is required" });
+    }
+    if (!process.env.GOOGLE_CLIENT_ID) {
+      return res.status(503).json({ error: "Google sign in is not set up on the server" });
+    }
+
+    // checks the signature with Google's keys, that the token was made for OUR
+    // app (audience), who issued it, and that it has not expired
+    let payload;
+    try {
+      const ticket = await googleClient.verifyIdToken({
+        idToken: credential,
+        audience: process.env.GOOGLE_CLIENT_ID,
+      });
+      payload = ticket.getPayload();
+    } catch {
+      return res.status(401).json({ error: "Google sign in failed. Please try again." });
+    }
+
+    const user = await findOrCreateGoogleUser(payload);
     res.json({ token: signToken(user._id), user: publicUser(user) });
   } catch (err) {
     next(err);

@@ -13,6 +13,7 @@ const tests = [
   { name: "test-executions" },
   { name: "test-limits" },
   { name: "test-auth" },
+  { name: "test-google" },
   {
     name: "test-api",
     mustInclude: ["run finished: success", "3 parallel runs: success, success, success", "delete: 200"],
